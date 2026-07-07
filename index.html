@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>先进封装 GPU/CPU 与 DRAM 3D 互连白皮书</title>
+    <meta
+      name="description"
+      content="面向 AI/HPC 系统的先进封装、GPU/CPU chiplet、UCIe、NVLink、UALink、CXL 与 DRAM 3D bonding 调研白皮书。"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230f766e'/%3E%3Cpath d='M18 18h28v28H18z' fill='none' stroke='white' stroke-width='5'/%3E%3Cpath d='M32 18v28M18 32h28' stroke='%23f5c16c' stroke-width='4'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <div class="reading-progress" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="返回首页">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Advanced Package Whitepaper</span>
+      </a>
+      <nav class="top-nav" aria-label="顶部导航">
+        <a href="#matrix">产品矩阵</a>
+        <a href="#interfaces">接口谱系</a>
+        <a href="#dram3d">DRAM 3D</a>
+        <a href="#sources">参考资料</a>
+      </nav>
+    </header>
+
+    <div class="layout" id="top">
+      <aside class="sidebar" aria-label="章节目录">
+        <div class="sidebar-title">目录</div>
+        <a href="#summary">0. 摘要</a>
+        <a href="#why">1. 为什么重要</a>
+        <a href="#taxonomy">2. 封装形态</a>
+        <a href="#matrix">3. GPU / CPU 矩阵</a>
+        <a href="#interfaces">4. 互连接口</a>
+        <a href="#dram3d">5. DRAM 3D Bonding</a>
+        <a href="#constraints">6. 工程约束</a>
+        <a href="#roadmap">7. 演进判断</a>
+        <a href="#sources">8. 参考资料</a>
+      </aside>
+
+      <main class="content">
+        <section class="hero section-band" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="eyebrow">Research Whitepaper · v0.1 · 2026</p>
+            <h1 id="hero-title">先进封装下 GPU / CPU 封装形式与互连接口调研</h1>
+            <p class="lead">
+              本白皮书梳理当前 AI/HPC 芯片从单芯片走向 chiplet、2.5D HBM、3D stacking 与机柜级 scale-up
+              的产品实践，重点关注 UCIe、NVLink、NVLink-C2C、UALink、Infinity Fabric、CXL，以及 DRAM
+              3D bonding to GPU 的产品形态和互连实现方式。
+            </p>
+            <div class="hero-actions">
+              <a class="button primary" href="#summary">阅读摘要</a>
+              <a class="button" href="#matrix">查看矩阵</a>
+            </div>
+          </div>
+          <div class="package-visual" aria-label="GPU 先进封装示意图">
+            <div class="substrate">
+              <div class="interposer">
+                <div class="hbm hbm-left">HBM</div>
+                <div class="gpu-die die-a">GPU Die</div>
+                <div class="bridge">D2D</div>
+                <div class="gpu-die die-b">GPU Die</div>
+                <div class="hbm hbm-right">HBM</div>
+              </div>
+              <div class="package-label">2.5D / 3D advanced package</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="summary">
+          <p class="section-kicker">Executive Summary</p>
+          <h2>0. 摘要</h2>
+          <div class="insight-grid">
+            <article class="insight">
+              <strong>事实</strong>
+              <p>
+                高端 AI GPU 已经从“单大 die + 板级互联”转向“多 die/chiplet + 2.5D HBM + 封装内高速互联”。
+                NVIDIA Blackwell、AMD MI300/MI350、Intel Ponte Vecchio 是典型样本。
+              </p>
+            </article>
+            <article class="insight">
+              <strong>归纳</strong>
+              <p>
+                系统互联正在分层：封装内用 NV-HBI、Infinity Fabric、EMIB/Foveros 或 UCIe 类 die-to-die；
+                节点/机柜内用 NVLink、UALink、xGMI、Xe Link；跨机柜仍以 Ethernet、InfiniBand、RoCE 为主。
+              </p>
+            </article>
+            <article class="insight">
+              <strong>研判</strong>
+              <p>
+                DRAM 直接 3D bonding 到 GPU 仍未成为量产主流。短期主线是 HBM3E/HBM4 + 定制 base die；
+                长期方向是 HBM-on-logic、logic-near-memory 和更强的封装级热设计。
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="why">
+          <p class="section-kicker">Motivation</p>
+          <h2>1. 为什么重要</h2>
+          <p>
+            AI 训练和推理的瓶颈已经从单颗芯片算力，扩展为显存容量、显存带宽、GPU 间带宽、CPU-GPU 一致性、
+            封装散热与机柜供电的综合问题。先进封装的作用，是把更多通信从 PCB、背板和网络层下沉到封装内部，
+            用更短距离、更宽并行、更低能耗的方式提供带宽。
+          </p>
+          <div class="flow">
+            <div>HBM 容量墙</div>
+            <span></span>
+            <div>封装内 D2D</div>
+            <span></span>
+            <div>机柜级 Scale-up</div>
+            <span></span>
+            <div>软件内存语义</div>
+          </div>
+        </section>
+
+        <section class="section" id="taxonomy">
+          <p class="section-kicker">Technology Taxonomy</p>
+          <h2>2. 封装形态</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>层级</th>
+                  <th>典型形态</th>
+                  <th>互连实现</th>
+                  <th>代表产品</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>2.5D HBM</td>
+                  <td>GPU/CPU die 与 HBM stack 并排放在 interposer 或 bridge 上</td>
+                  <td>HBM PHY、硅中介层、RDL、micro-bump</td>
+                  <td>NVIDIA H100/H200/B200，AMD MI300X/MI350X</td>
+                </tr>
+                <tr>
+                  <td>2.5D + 3D 混合</td>
+                  <td>逻辑 die 之间垂直堆叠，外接 HBM</td>
+                  <td>Hybrid bonding、TSV、Foveros/SoIC、D2D fabric</td>
+                  <td>AMD MI300A/MI300X，Intel Ponte Vecchio</td>
+                </tr>
+                <tr>
+                  <td>CPU-GPU Superchip</td>
+                  <td>CPU 与 GPU 在同一模块中形成一致性互联</td>
+                  <td>NVLink-C2C、Infinity Fabric、CXL.cache/mem</td>
+                  <td>NVIDIA GH200/GB200，AMD MI300A</td>
+                </tr>
+                <tr>
+                  <td>机柜级 Scale-up</td>
+                  <td>多个 GPU 组成低延迟高速域</td>
+                  <td>NVLink/NVSwitch、UALink、xGMI、Xe Link</td>
+                  <td>GB200/GB300 NVL72，AMD MI350 平台</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section" id="matrix">
+          <p class="section-kicker">Product Matrix</p>
+          <h2>3. GPU / CPU 产品矩阵</h2>
+          <div class="product-grid">
+            <article class="product">
+              <span>NVIDIA</span>
+              <h3>B200 / GB200</h3>
+              <p>双 Blackwell GPU die + HBM3E。封装内使用 NV-HBI，CPU-GPU Superchip 使用 NVLink-C2C。</p>
+              <dl>
+                <dt>封装</dt>
+                <dd>2.5D CoWoS-L 类，GPU die + HBM3E</dd>
+                <dt>接口</dt>
+                <dd>NV-HBI、NVLink-C2C、NVLink 5、PCIe</dd>
+                <dt>系统形态</dt>
+                <dd>GB200 NVL72 为 72-GPU NVLink 域</dd>
+              </dl>
+            </article>
+            <article class="product">
+              <span>AMD</span>
+              <h3>MI300A / MI300X / MI350X</h3>
+              <p>多 chiplet + HBM，MI300A 将 CPU、GPU 与 HBM 放入同一 APU 封装。</p>
+              <dl>
+                <dt>封装</dt>
+                <dd>SoIC/CoWoS 类 3D + 2.5D 混合</dd>
+                <dt>接口</dt>
+                <dd>Infinity Fabric、xGMI、PCIe 5、CXL</dd>
+                <dt>系统形态</dt>
+                <dd>OAM 模块、8-GPU 节点、机柜级平台</dd>
+              </dl>
+            </article>
+            <article class="product">
+              <span>Intel</span>
+              <h3>Ponte Vecchio / Xeon Max</h3>
+              <p>EMIB + Foveros 是复杂异构封装代表，Xeon Max 则把 HBM 引入 CPU 封装。</p>
+              <dl>
+                <dt>封装</dt>
+                <dd>EMIB 水平桥接 + Foveros 3D 堆叠</dd>
+                <dt>接口</dt>
+                <dd>Xe Link、UPI、PCIe、CXL</dd>
+                <dt>系统形态</dt>
+                <dd>HPC GPU、HBM CPU、tile 化 CPU</dd>
+              </dl>
+            </article>
+          </div>
+
+          <div class="table-wrap compact-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>型号</th>
+                  <th>封装形式</th>
+                  <th>封装/芯片内互联</th>
+                  <th>外部接口</th>
+                  <th>内存形态</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>NVIDIA GB200</td>
+                  <td>Grace CPU + 2x Blackwell GPU Superchip</td>
+                  <td>NV-HBI、NVLink-C2C</td>
+                  <td>NVLink/NVSwitch、PCIe、ConnectX</td>
+                  <td>HBM3E + LPDDR5X</td>
+                </tr>
+                <tr>
+                  <td>AMD MI300A</td>
+                  <td>CPU + GPU + HBM APU</td>
+                  <td>Infinity Fabric</td>
+                  <td>PCIe 5、CXL、Infinity Fabric</td>
+                  <td>统一 HBM3</td>
+                </tr>
+                <tr>
+                  <td>AMD MI300X / MI350X</td>
+                  <td>多 XCD + IOD + HBM</td>
+                  <td>Infinity Fabric</td>
+                  <td>OAM、PCIe 5、xGMI</td>
+                  <td>HBM3 / HBM3E</td>
+                </tr>
+                <tr>
+                  <td>Intel Ponte Vecchio</td>
+                  <td>多 tile GPU</td>
+                  <td>EMIB、Foveros、Xe Link</td>
+                  <td>Xe Link、PCIe</td>
+                  <td>HBM2E</td>
+                </tr>
+                <tr>
+                  <td>Intel Xeon Max</td>
+                  <td>CPU tile + HBM</td>
+                  <td>EMIB</td>
+                  <td>UPI、PCIe 5、CXL</td>
+                  <td>HBM2E + DDR</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section" id="interfaces">
+          <p class="section-kicker">Interconnect Stack</p>
+          <h2>4. 互连接口谱系</h2>
+          <div class="interface-list">
+            <article>
+              <h3>UCIe</h3>
+              <p>
+                开放 die-to-die chiplet 互连规范，目标是让不同厂商、不同工艺、不同功能 chiplet 在封装内互通。
+                UCIe 适合 CPU/GPU/IOD/内存控制器等 chiplet 组合，也是未来开放封装生态的关键变量。
+              </p>
+            </article>
+            <article>
+              <h3>NVLink / NVLink-C2C / NV-HBI</h3>
+              <p>
+                NVIDIA 私有互联体系。NV-HBI 面向 Blackwell 双 die 封装内互联，NVLink-C2C 面向 CPU-GPU
+                或 chip-to-chip 一致性互联，NVLink/NVSwitch 面向节点和机柜级 GPU scale-up。
+              </p>
+            </article>
+            <article>
+              <h3>Infinity Fabric / xGMI</h3>
+              <p>
+                AMD 的跨 CPU、GPU、IOD、HBM 互联体系。EPYC 用于 chiplet CPU 组织，MI300/MI350 用于
+                GPU chiplet、HBM、OAM 与多 GPU 通信。
+              </p>
+            </article>
+            <article>
+              <h3>CXL</h3>
+              <p>
+                基于 PCIe 物理层的开放一致性和内存扩展协议。CXL 更偏 host-device、memory expander 和
+                memory pooling，适合与 UCIe、PCIe、以太网共同构建异构系统。
+              </p>
+            </article>
+            <article>
+              <h3>UALink</h3>
+              <p>
+                面向 AI 加速器 scale-up 的开放互联联盟，目标是提供非单一厂商控制的机柜内加速器互联。
+                它与 UCIe 的位置不同：UCIe 在封装内，UALink 更靠近节点/机柜内 accelerator fabric。
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="dram3d">
+          <p class="section-kicker">Memory Integration</p>
+          <h2>5. DRAM 3D Bonding to GPU</h2>
+          <p>
+            当前量产主流并不是把 DRAM 直接堆在 GPU logic die 上，而是把 HBM stack 放在 GPU 附近，
+            通过 interposer/bridge 提供超宽并行接口。DRAM stack 内部使用 TSV 与 micro-bump，未来会更多引入
+            hybrid bonding 和定制 base die。
+          </p>
+
+          <div class="memory-layout" aria-label="DRAM 与 GPU 集成路线示意图">
+            <div class="memory-step">
+              <b>HBM beside GPU</b>
+              <span>量产主流</span>
+              <div class="mini-package beside">
+                <i>HBM</i><i>GPU</i><i>HBM</i>
+              </div>
+            </div>
+            <div class="memory-step">
+              <b>HBM4 base die</b>
+              <span>短中期演进</span>
+              <div class="mini-package base-die">
+                <i>DRAM</i><i>Base</i><i>GPU</i>
+              </div>
+            </div>
+            <div class="memory-step">
+              <b>HBM-on-GPU</b>
+              <span>研究/预研</span>
+              <div class="mini-package stacked">
+                <i>DRAM</i><i>DRAM</i><i>GPU</i>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout">
+            <strong>关键判断</strong>
+            <p>
+              DRAM 3D bonding to GPU 的挑战不是单纯互连密度，而是热阻、功耗密度、已知良品 die 测试、
+              修复冗余、供电网络、封装翘曲和整机冷却。HBM-on-GPU 的理论带宽上限很高，但热设计会决定它能否进入量产。
+            </p>
+          </div>
+        </section>
+
+        <section class="section" id="constraints">
+          <p class="section-kicker">Engineering Constraints</p>
+          <h2>6. 工程约束</h2>
+          <div class="constraint-grid">
+            <article>
+              <h3>热</h3>
+              <p>3D 堆叠缩短互连，但也把 DRAM 热阻叠在 logic 上方。双面冷却、液冷和热 TSV 会成为系统设计的一部分。</p>
+            </article>
+            <article>
+              <h3>良率</h3>
+              <p>chiplet 降低单 die 面积风险，但封装集成数上升后，KGD、封装测试和返修能力决定成本曲线。</p>
+            </article>
+            <article>
+              <h3>软件语义</h3>
+              <p>物理互联需要被编程模型看见。一致性、NUMA、显存池化和 collective 通信库会影响实际利用率。</p>
+            </article>
+            <article>
+              <h3>生态</h3>
+              <p>私有互联可以快速优化整机性能；开放标准可以降低供应链锁定。两条路线会长期并存。</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="roadmap">
+          <p class="section-kicker">Roadmap</p>
+          <h2>7. 演进判断</h2>
+          <ol class="roadmap">
+            <li>
+              <strong>2024-2026：2.5D HBM3E + 私有 scale-up 是主线。</strong>
+              Blackwell、MI300/MI350、Xeon Max 说明高带宽内存会继续靠近 compute die。
+            </li>
+            <li>
+              <strong>2026-2028：HBM4 与定制 base die 成为差异化入口。</strong>
+              GPU 厂商、内存厂商和 foundry 的协同会从封装规格深入到 base die 逻辑。
+            </li>
+            <li>
+              <strong>2028 之后：直接 3D DRAM-on-logic 进入分化期。</strong>
+              部分 HPC/AI 专用场景可能先采用，通用 GPU 会更保守，核心约束是散热和成本。
+            </li>
+          </ol>
+        </section>
+
+        <section class="section references" id="sources">
+          <p class="section-kicker">References</p>
+          <h2>8. 参考资料</h2>
+          <ul>
+            <li><a href="https://deeplink-org.github.io/superpod-whitepaper/" target="_blank" rel="noreferrer">SuperPod Whitepaper</a></li>
+            <li><a href="https://www.nvidia.com/en-us/data-center/gb200-nvl72/" target="_blank" rel="noreferrer">NVIDIA GB200 NVL72</a></li>
+            <li><a href="https://www.nvidia.com/en-us/data-center/technologies/nvlink/" target="_blank" rel="noreferrer">NVIDIA NVLink</a></li>
+            <li><a href="https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html" target="_blank" rel="noreferrer">AMD Instinct MI300X</a></li>
+            <li><a href="https://www.amd.com/en/products/accelerators/instinct/mi300/mi300a.html" target="_blank" rel="noreferrer">AMD Instinct MI300A</a></li>
+            <li><a href="https://www.intel.com/content/www/us/en/products/details/discrete-gpus/data-center-gpu/max-series.html" target="_blank" rel="noreferrer">Intel Data Center GPU Max Series</a></li>
+            <li><a href="https://www.intel.com/content/www/us/en/products/details/processors/xeon/max.html" target="_blank" rel="noreferrer">Intel Xeon Max Series</a></li>
+            <li><a href="https://www.uciexpress.org/" target="_blank" rel="noreferrer">UCIe Consortium</a></li>
+            <li><a href="https://www.ualinkconsortium.org/" target="_blank" rel="noreferrer">UALink Consortium</a></li>
+            <li><a href="https://www.jedec.org/" target="_blank" rel="noreferrer">JEDEC HBM Standards</a></li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
+    <script src="assets/app.js"></script>
+  </body>
+</html>
